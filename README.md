@@ -12,6 +12,14 @@ Para instalarla en Android hace falta HTTPS. Sirven GitHub Pages, Netlify, Cloud
 
 Otros scripts: `npm run icons` regenera los iconos PNG y `npm run screenshots` regenera las capturas del manifest (necesita el servidor en marcha). Los dos usan Playwright.
 
+## App Android (motor propio, sin barra de Chrome)
+
+`android/` es una app nativa en Kotlin que reutiliza la misma interfaz: la carga desde sus assets en un WebView transparente (la «shell») y muestra cada pestaña en su propio WebView debajo, con el motor Chromium del sistema. Así no hay Custom Tab ni barra de Chrome, y Moka controla URL, título, progreso, atrás/adelante, ventanas nuevas, vídeo a pantalla completa, subida de archivos, geolocalización y descargas (DownloadManager). Puede registrarse como navegador predeterminado. La interfaz detecta el puente `MokaAndroid` (`js/native.js`) y delega en él la navegación.
+
+GitHub Actions (`.github/workflows/android.yml`) compila el APK en cada push y lo publica en la release `apk`: [descargar Moka.apk](https://github.com/yonathanpartida8/BrowserPG/releases/download/apk/Moka.apk). Para compilar en local: `cd android && gradle assembleRelease` con el SDK de Android instalado.
+
+Límites honestos: el motor es el WebView de Android, no uno escrito desde cero; algunos inicios de sesión (Google) pueden rechazar navegadores basados en WebView; las pestañas privadas comparten cookies con las normales; la clave de firma `android/app/moka.keystore` es de desarrollo y está en el repositorio (para Play Store usa una propia guardada en secretos).
+
 ## Arquitectura
 
 ### El problema

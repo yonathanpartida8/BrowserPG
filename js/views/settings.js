@@ -45,6 +45,7 @@ function body() {
       ${action('globe', 'Navegador predeterminado', 'Abre los enlaces de otras apps con Moka', 'defaultBrowser')}
       ${action('trash', 'Borrar cookies y caché de sitios', 'Cierra sesión en las páginas web', 'clearCookies', true)}
     `) : group('Navegación', `
+      ${action('download', 'App para Android', 'Páginas dentro de Moka, sin barra de Chrome (APK)', 'apk')}
       ${stack('external', 'Modo de apertura para sitios nuevos', 'La pestaña del sistema funciona con cualquier sitio. La vista integrada solo con los que permiten incrustarse.', opts('openMode', [['external', 'Pestaña del sistema'], ['embedded', 'Vista integrada']], s.openMode))}
       ${stack('chrome', 'Abrir páginas en', 'Pestaña sobre Moka (vuelves con «atrás») o la app completa de Chrome.', opts('externalTarget', [['tab', 'Pestaña sobre Moka'], ['chrome', 'App de Chrome']], s.externalTarget))}
       ${item('forward', 'Abrir al navegar', 'Abre la página directamente al pulsar Ir, sin pasar por la tarjeta.', sw('autoOpen', s.autoOpen))}
@@ -176,6 +177,7 @@ export function openSettings(section) {
         break;
       }
       case 'defaultBrowser': send({ type: 'defaultBrowser' }); break;
+      case 'apk': location.href = 'https://github.com/yonathanpartida8/BrowserPG/releases/download/apk/Moka.apk'; break;
       case 'clearCookies':
         if (await confirmDialog({ title: '¿Borrar cookies y caché?', text: 'Se cerrará la sesión en los sitios web. Tus favoritos, historial y descargas no se tocan.', ok: 'Borrar', danger: true })) {
           send({ type: 'clearCookies' });
