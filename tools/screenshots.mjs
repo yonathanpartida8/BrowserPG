@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'screenshots');
+const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'screenshots');
 mkdirSync(out, { recursive: true });
 const BASE = process.env.BASE || 'http://localhost:8080/';
 

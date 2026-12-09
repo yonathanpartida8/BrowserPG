@@ -5,10 +5,10 @@ Moka es una Progressive Web App instalable ("Añadir a pantalla de inicio") que 
 ## Ejecutar
 
 ```bash
-npm start                 # sirve public/ y la API opcional en http://localhost:8080
+npm start                 # sirve la app y la API opcional en http://localhost:8080
 ```
 
-Para instalarla en Android hace falta HTTPS. Sirven GitHub Pages, Netlify, Cloudflare Pages o cualquier hosting estático: basta con publicar la carpeta `public/`. Solo si quieres la API opcional necesitas un hosting con Node, donde se ejecuta `server/server.mjs`. Abre la URL en Chrome para Android y usa **Instalar** (Moka muestra su propio botón) o el menú › *Añadir a pantalla de inicio*.
+Para instalarla en Android hace falta HTTPS. Sirven GitHub Pages, Netlify, Cloudflare Pages o cualquier hosting estático: basta con publicar la raíz del repositorio (ya está configurado para GitHub Pages). Solo si quieres la API opcional necesitas un hosting con Node, donde se ejecuta `server/server.mjs`. Abre la URL en Chrome para Android y usa **Instalar** (Moka muestra su propio botón) o el menú › *Añadir a pantalla de inicio*.
 
 Otros scripts: `npm run icons` regenera los iconos PNG y `npm run screenshots` regenera las capturas del manifest (necesita el servidor en marcha). Los dos usan Playwright.
 
@@ -72,8 +72,7 @@ En las pestañas privadas Moka no escribe historial, no persiste la pestaña y d
 ## Estructura
 
 ```
-public/
-  index.html, manifest.json, sw.js
+(raíz)
   css/app.css               paleta, temas claro/oscuro, animaciones, safe areas
   js/app.js                 arranque, dock, tema, SW, instalación, atajos/compartir
   js/tabs.js                pestañas (historial por pestaña, privadas en memoria)

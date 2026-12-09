@@ -1,12 +1,59 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Moka</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=./public/">
-  <link rel="canonical" href="./public/">
-  <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F5EFE6;color:#302720;font-family:system-ui,sans-serif}a{color:#80634E}</style>
+  <meta name="description" content="Moka, un navegador cálido y minimalista. PWA instalable para Android.">
+  <meta name="theme-color" content="#F5EFE6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1C1612" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Moka">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://suggestqueries.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https: http:; frame-src https: http: blob:; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="./icons/icon-96.png" sizes="96x96" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="preload" href="./fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/cormorant-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./css/app.css">
+  <script src="./js/theme-boot.js"></script>
 </head>
-<body><p>Abriendo Moka… <a href="./public/">Toca aquí si no se abre</a></p></body>
+<body>
+  <div id="app" class="app" aria-live="polite">
+    <!-- Escenario principal: muestra la pestaña activa (inicio o página). -->
+    <main id="stage" class="stage"></main>
+
+    <!-- Barra inferior: dirección + navegación, pensada para el pulgar. -->
+    <footer id="dock" class="dock">
+      <div class="progress" id="progress" aria-hidden="true"><span></span></div>
+      <div class="omnibox" id="omnibox" role="button" tabindex="0" aria-label="Buscar o escribir una dirección">
+        <span class="omnibox__lead" id="omniLead"></span>
+        <span class="omnibox__text" id="omniText">Buscar o escribir dirección</span>
+        <button class="icon-btn omnibox__action" id="omniAction" aria-label="Recargar"></button>
+      </div>
+      <nav class="toolbar" aria-label="Navegación">
+        <button class="icon-btn" id="btnBack" aria-label="Atrás"></button>
+        <button class="icon-btn" id="btnForward" aria-label="Adelante"></button>
+        <button class="icon-btn" id="btnHome" aria-label="Inicio"></button>
+        <button class="icon-btn tabs-btn" id="btnTabs" aria-label="Pestañas"><span class="tabs-count" id="tabsCount">1</span></button>
+        <button class="icon-btn" id="btnMenu" aria-label="Menú"></button>
+      </nav>
+    </footer>
+
+    <!-- Capas: paneles, hojas inferiores, buscador y avisos. -->
+    <div id="layers"></div>
+    <div id="toasts" class="toasts" role="status"></div>
+  </div>
+
+  <noscript>
+    <p style="padding:2rem;font-family:sans-serif">Moka necesita JavaScript para funcionar.</p>
+  </noscript>
+  <script type="module" src="./js/app.js"></script>
+</body>
 </html>

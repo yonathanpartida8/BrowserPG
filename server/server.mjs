@@ -1,6 +1,6 @@
 // Servidor de apoyo OPCIONAL de Moka (Node 18+, sin dependencias).
 //
-//  · Sirve la PWA (carpeta public/) con las cabeceras correctas.
+//  · Sirve la PWA (raíz del repositorio) con las cabeceras correctas.
 //  · GET /api/health            → { ok: true }
 //  · GET /api/inspect?url=...   → { finalUrl, status, title, frameable, contentType, contentLength }
 //
@@ -14,7 +14,7 @@ import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.PORT || 8080);
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || '*';
 const MAX_BYTES = 256 * 1024;
 const TIMEOUT_MS = 6000;
