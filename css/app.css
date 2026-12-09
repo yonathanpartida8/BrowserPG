@@ -667,3 +667,19 @@ input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; a
 .tabcard.is-private .tabcard__preview--home { background: linear-gradient(160deg, #3A2E25, #241C17); }
 .tabcard.is-private .tabcard__preview--home .big { color: var(--champagne); }
 .dl__top .icon-btn { margin-left: auto; color: var(--text-3); }
+
+/* ---------- App nativa (Android) ----------
+   La interfaz es una capa transparente sobre los WebView de las páginas. */
+.native body { background: transparent; }
+.native .app { background: transparent; }
+.native .app.is-home { background: var(--bg); transition: background-color var(--d-mid); }
+.native .dock { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.native .app.is-private:not(.is-home) .dock { background: #241C17; }
+.native .page--native { background: transparent; pointer-events: none; animation: none; }
+.native .toasts { top: calc(var(--dock-h) + 8px); bottom: auto; }
+.native .toast { animation-name: toastDown; }
+.native .immersive-exit { top: 10px; }
+@keyframes toastDown { from { opacity: 0; transform: translateY(-18px) scale(.94); } to { opacity: 1; transform: none; } }
+
+.tabcard__preview--shot { background: var(--surface-2); place-items: stretch; }
+.tabcard__preview--shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; }

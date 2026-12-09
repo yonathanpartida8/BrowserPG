@@ -6,6 +6,7 @@ import { settings, setSetting, bus, DEFAULT_SHORTCUTS, pwa } from '../store.js';
 import { History, Bookmarks } from '../data.js';
 import { Downloads } from '../downloads.js';
 import { openDB } from '../db.js';
+import { native, send } from '../native.js';
 import { ENGINES } from '../url.js';
 import { invalidateLocal } from '../search.js';
 
@@ -40,7 +41,10 @@ function body() {
       ${item('sparkle', 'Sugerencias en línea', 'Envía lo que escribes a Google para sugerir búsquedas. Nunca en modo privado.', sw('onlineSuggestions', s.onlineSuggestions))}
       <div class="setting"><span class="setting__icon">${icon('info')}</span><span class="setting__main"><div class="setting__desc">Atajos: <b>yt</b> YouTube · <b>w</b> Wikipedia · <b>maps</b> Mapas · <b>img</b> Imágenes · <b>tr</b> Traductor · <b>gh</b> GitHub. Escribe operaciones como <b>12*3+4</b> para calcular.</div></span></div>
     `)}
-    ${group('Navegación', `
+    ${native ? group('Navegador', `
+      ${action('globe', 'Navegador predeterminado', 'Abre los enlaces de otras apps con Moka', 'defaultBrowser')}
+      ${action('trash', 'Borrar cookies y caché de sitios', 'Cierra sesión en las páginas web', 'clearCookies', true)}
+    `) : group('Navegación', `
       ${stack('external', 'Modo de apertura para sitios nuevos', 'La pestaña del sistema funciona con cualquier sitio. La vista integrada solo con los que permiten incrustarse.', opts('openMode', [['external', 'Pestaña del sistema'], ['embedded', 'Vista integrada']], s.openMode))}
       ${stack('chrome', 'Abrir páginas en', 'Pestaña sobre Moka (vuelves con «atrás») o la app completa de Chrome.', opts('externalTarget', [['tab', 'Pestaña sobre Moka'], ['chrome', 'App de Chrome']], s.externalTarget))}
       ${item('forward', 'Abrir al navegar', 'Abre la página directamente al pulsar Ir, sin pasar por la tarjeta.', sw('autoOpen', s.autoOpen))}
@@ -57,7 +61,18 @@ function body() {
     `)}
     ${group('Acerca de Moka', `<div class="about">
       <div class="brand" style="font-size:26px">Moka <span style="font-family:var(--font-ui);font-size:12px;color:var(--text-3);font-weight:600">v${VERSION}${pwa.standalone ? ' · instalada' : ''}</span></div>
-      <h4>Lo que hace como PWA</h4>
+      ${native ? `<h4>App nativa</h4>
+      <ul>
+        <li>Las páginas se muestran dentro de Moka con el motor web de Android (Chromium), sin barra de Chrome.</li>
+        <li>URL, título y progreso reales; atrás y adelante de verdad en cada pestaña.</li>
+        <li>Descargas con el gestor de Android, en la carpeta Descargas.</li>
+        <li>Puede ser tu navegador predeterminado.</li>
+      </ul>
+      <h4>Límites</h4>
+      <ul>
+        <li>Algunos inicios de sesión (p. ej. Google en ciertas apps) pueden rechazar navegadores basados en WebView.</li>
+        <li>Las pestañas privadas comparten cookies con las normales mientras la app está abierta.</li>
+      </ul>` : `<h4>Lo que hace como PWA</h4>
       <ul>
         <li>Pestañas, favoritos, historial y descargas propios, guardados en tu dispositivo (IndexedDB).</li>
         <li>Abre las páginas con el motor real de Chrome, por lo que cualquier sitio funciona.</li>
@@ -71,7 +86,7 @@ function body() {
         <li>Leer el contenido o la URL de las páginas abiertas en Chrome, ni bloquear anuncios en ellas.</li>
         <li>Ser el navegador predeterminado de Android.</li>
         <li>Descargar archivos de servidores sin CORS con progreso propio (se delega en el sistema).</li>
-      </ul>
+      </ul>`}
     </div>`)}
   </div>`;
 }
@@ -160,8 +175,16 @@ export function openSettings(section) {
         refreshUsage();
         break;
       }
+      case 'defaultBrowser': send({ type: 'defaultBrowser' }); break;
+      case 'clearCookies':
+        if (await confirmDialog({ title: '¿Borrar cookies y caché?', text: 'Se cerrará la sesión en los sitios web. Tus favoritos, historial y descargas no se tocan.', ok: 'Borrar', danger: true })) {
+          send({ type: 'clearCookies' });
+          toast('Cookies y caché borradas', { iconName: 'trash' });
+        }
+        break;
       case 'export': {
         const json = await Bookmarks.exportJSON();
+        if (native) { send({ type: 'share', text: json, title: 'Favoritos de Moka' }); break; }
         const file = new File([json], `moka-favoritos-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           try { await navigator.share({ files: [file], title: 'Favoritos de Moka' }); } catch { /* cancelado */ }
@@ -191,6 +214,7 @@ export function openSettings(section) {
       case 'clearAll':
         if (await confirmDialog({ title: '¿Borrar todos los datos?', text: 'Se eliminarán historial, favoritos, descargas, pestañas y ajustes de este dispositivo. No se puede deshacer.', ok: 'Borrar todo', danger: true })) {
           (await openDB()).close();
+          send({ type: 'clearCookies' });
           await new Promise((r) => { const q = indexedDB.deleteDatabase('moka'); q.onsuccess = q.onerror = q.onblocked = r; });
           localStorage.clear();
           const keys = await caches.keys();

@@ -1,0 +1,58 @@
+name: App Android (APK)
+
+on:
+  push:
+    branches: [ccr-e2771c79-99w3kl, main]
+    paths:
+      - 'android/**'
+      - 'js/**'
+      - 'css/**'
+      - 'fonts/**'
+      - 'icons/**'
+      - 'index.html'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Compilar APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Preparar archivo
+        run: cp android/app/build/outputs/apk/release/app-release.apk Moka.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Moka-apk
+          path: Moka.apk
+
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk Moka.apk \
+            --title "Moka para Android" \
+            --notes "Instala Moka.apk en tu Android (permite «instalar apps desconocidas» para tu navegador o gestor de archivos). Versión compilada desde ${GITHUB_SHA::7}." \
+            --target "$GITHUB_SHA" --latest

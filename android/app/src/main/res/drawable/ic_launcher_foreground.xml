@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monograma de Moka: anillo champagne y "M" marfil, dentro de la zona segura de 66 dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M54,31 a23,23 0 1,1 0,46 a23,23 0 1,1 0,-46"
+        android:strokeColor="#C5A46D"
+        android:strokeWidth="1.3" />
+    <path
+        android:pathData="M42.5,65 L42.5,44 L54,56 L65.5,44 L65.5,65"
+        android:strokeColor="#F5EFE6"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

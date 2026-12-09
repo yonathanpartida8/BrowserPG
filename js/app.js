@@ -5,7 +5,8 @@ import { bus, loadSettings, settings, pwa } from './store.js';
 import { Tabs } from './tabs.js';
 import { Bookmarks } from './data.js';
 import { Downloads } from './downloads.js';
-import { initBackHandling, ensureGuard, closeAll } from './layers.js';
+import { initBackHandling, ensureGuard, closeAll, layerCount, topLayer } from './layers.js';
+import { native, send, onNative, pageState } from './native.js';
 import { faviconUrl, prettyUrl, resolveInput, isSecure, searchQueryOf } from './url.js';
 import { renderHome } from './views/home.js';
 import { renderPage, openExternal } from './views/page.js';
@@ -26,6 +27,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   const color = Tabs.active?.private ? '#241C17' : dark ? '#1C1612' : '#F5EFE6';
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.setAttribute('content', color); m.removeAttribute('media'); });
+  send({ type: 'theme', bg: color, dark: dark || !!Tabs.active?.private });
 }
 darkMq.addEventListener('change', () => settings.theme === 'system' && transition(applyTheme));
 bus.on('apply-theme', applyTheme);
@@ -52,6 +54,16 @@ function setLoading({ active, pulse } = {}) {
 }
 bus.on('loading', setLoading);
 
+// Progreso real (app nativa).
+function setProgress(p) {
+  const bar = progress.firstElementChild;
+  clearTimeout(progressTimer);
+  progress.classList.add('is-active');
+  bar.style.transition = 'transform 260ms cubic-bezier(.22,1,.36,1)';
+  bar.style.transform = `scaleX(${Math.max(.05, p / 100)})`;
+  if (p >= 100) progressTimer = setTimeout(() => progress.classList.remove('is-active'), 420);
+}
+
 // ---------- Escenario ----------
 let renderToken = 0;
 async function renderStage(reason) {
@@ -64,7 +76,8 @@ async function renderStage(reason) {
     setTimeout(() => n.remove(), 300);
   });
   if (Tabs.url(tab)) renderPage(stage, tab, { reason });
-  else await renderHome(stage, tab);
+  else { send({ type: 'hidePages' }); syncNativeLayout(); await renderHome(stage, tab); }
+  syncNativeLayout();
   if (my !== renderToken) return;
 }
 
@@ -151,7 +164,8 @@ omniAction.addEventListener('click', () => {
   const url = Tabs.url();
   if (!url) return;
   omniAction.classList.remove('is-spinning'); void omniAction.offsetWidth; omniAction.classList.add('is-spinning');
-  if (Tabs.modeFor(url) === 'embedded') renderStage('reload');
+  if (native) send({ type: 'reload', tabId: Tabs.activeId });
+  else if (Tabs.modeFor(url) === 'embedded') renderStage('reload');
   else { openExternal(url); setLoading({ pulse: true }); }
 });
 $('#btnHome').addEventListener('click', () => { haptic(); if (Tabs.url()) Tabs.navigate(''); });
@@ -161,6 +175,12 @@ $('#btnMenu').addEventListener('click', () => { haptic(); openMenu({ applyTheme,
 // ---------- Modo inmersivo: oculta la barra y usa pantalla completa ----------
 function setImmersive(on) {
   app.classList.toggle('is-immersive', on);
+  if (native) {
+    send({ type: 'immersive', on });
+    setTimeout(syncNativeLayout, 40);
+    if (on) toast('Pantalla completa · toca arriba o «atrás» para salir', { iconName: 'fullscreen' });
+    return;
+  }
   if (on && document.fullscreenEnabled && !document.fullscreenElement) {
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   }
@@ -196,7 +216,7 @@ if (window.visualViewport) {
 
 // ---------- PWA: instalación y Service Worker ----------
 const standaloneMq = matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)');
-pwa.standalone = standaloneMq.matches || navigator.standalone === true;
+pwa.standalone = native || standaloneMq.matches || navigator.standalone === true;
 standaloneMq.addEventListener('change', (e) => { pwa.standalone = e.matches; });
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -209,7 +229,7 @@ window.addEventListener('appinstalled', () => {
 });
 
 function registerSW() {
-  if (!('serviceWorker' in navigator)) return;
+  if (native || !('serviceWorker' in navigator)) return;
   navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
     const offer = (w) => toast('Nueva versión de Moka disponible', {
       iconName: 'sparkle', action: 'Actualizar', duration: 15000,
@@ -246,6 +266,79 @@ function handleLaunch(p) {
   }
 }
 
+// ---------- App nativa: motor de páginas propio ----------
+// Las páginas se dibujan en WebViews nativos bajo esta interfaz. La interfaz le
+// dice a Android qué parte de la pantalla ocupa (solo la barra, o todo cuando hay
+// un menú o panel abierto) y Android le informa de URL, título y progreso reales.
+let layoutRaf = 0;
+function syncNativeLayout() {
+  if (!native) return;
+  cancelAnimationFrame(layoutRaf);
+  layoutRaf = requestAnimationFrame(() => {
+    const immersive = app.classList.contains('is-immersive');
+    const full = !Tabs.url() || layerCount() > 0;
+    const top = immersive ? 0 : $('#dock').getBoundingClientRect().height;
+    const toasts = $('#toasts');
+    const toastBottom = toasts.children.length ? toasts.getBoundingClientRect().bottom + 6 : 0;
+    send({ type: 'layout', mode: full ? 'full' : 'bar', top, bar: Math.max(top, toastBottom, immersive ? 46 : 0) });
+  });
+}
+
+if (native) {
+  Tabs.engine = {
+    canBack: (tab) => !!(Tabs.url(tab) && pageState.get(tab.id)?.canBack),
+    canForward: (tab) => !!(Tabs.url(tab) && pageState.get(tab.id)?.canForward),
+    back(tab) { if (!this.canBack(tab)) return false; send({ type: 'back', tabId: tab.id }); return true; },
+    forward(tab) { if (!this.canForward(tab)) return false; send({ type: 'forward', tabId: tab.id }); return true; },
+    close(tab) { pageState.delete(tab.id); send({ type: 'close', tabId: tab.id }); }
+  };
+  const tabOf = (id) => Tabs.list.find((t) => t.id === id);
+
+  onNative('page', (m) => {
+    const tab = tabOf(m.tabId);
+    if (!tab) return;
+    pageState.set(m.tabId, { canBack: m.canBack, canForward: m.canForward, loading: m.event !== 'finish' });
+    if (tab === Tabs.active && Tabs.url(tab)) {
+      if (m.event === 'start') setProgress(8);
+      else if (m.event === 'progress') setProgress(m.progress);
+      else if (m.event === 'finish') setProgress(100);
+      updateDock();
+    }
+  });
+  onNative('url', (m) => { const tab = tabOf(m.tabId); if (tab) Tabs.updateUrl(tab, m.url, m.title); });
+  onNative('title', (m) => { const tab = tabOf(m.tabId); if (tab && Tabs.url(tab)) Tabs.updateUrl(tab, Tabs.url(tab), m.title); });
+  onNative('thumb', (m) => {
+    const tab = tabOf(m.tabId);
+    if (!tab) return;
+    tab.thumb = m.data;
+    bus.emit('thumb', tab);
+  });
+  onNative('crash', (m) => { pageState.delete(m.tabId); if (m.tabId === Tabs.activeId) renderStage('activate'); });
+  // Enlaces que abren ventana nueva, o enlaces recibidos de otras apps.
+  onNative('newTab', (m) => { const from = tabOf(m.tabId); Tabs.create({ url: m.url, isPrivate: !!from?.private }); });
+  onNative('open', (m) => {
+    const text = (m.url || m.text || '').trim();
+    const found = /(https?:\/\/[^\s<>"']+)/i.exec(text);
+    const r = found ? { url: found[1] } : resolveInput(text);
+    if (!r) return;
+    if (!Tabs.url() && !Tabs.active.private) Tabs.navigate(r.url);
+    else Tabs.create({ url: r.url });
+  });
+  onNative('toast', (m) => toast(m.text, { iconName: m.icon || 'info' }));
+  // Botón/gesto "atrás" de Android.
+  onNative('back', () => {
+    const top = topLayer();
+    if (top) { top.close(); return; }
+    if (app.classList.contains('is-immersive')) { setImmersive(false); return; }
+    if (Tabs.back()) return;
+    send({ type: 'exit' });
+  });
+
+  bus.on('layers', syncNativeLayout);
+  new MutationObserver(syncNativeLayout).observe($('#toasts'), { childList: true });
+  window.addEventListener('resize', syncNativeLayout);
+}
+
 // ---------- Arranque ----------
 async function boot() {
   try {
@@ -264,6 +357,7 @@ async function boot() {
   await renderStage('boot');
   handleLaunch(params);
   registerSW();
+  send({ type: 'ready' });
 }
 
 boot();

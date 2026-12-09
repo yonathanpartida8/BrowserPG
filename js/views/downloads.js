@@ -6,6 +6,7 @@ import { bus } from '../store.js';
 import { Downloads, kindOf, extOf } from '../downloads.js';
 import { Tabs } from '../tabs.js';
 import { resolveInput, hostOf } from '../url.js';
+import { native, send } from '../native.js';
 
 const KIND_ICON = { image: 'image', video: 'video', audio: 'music', pdf: 'doc', text: 'doc', archive: 'archive', doc: 'doc', file: 'file' };
 const KIND_LABEL = { image: 'Imagen', video: 'Vídeo', audio: 'Audio', pdf: 'PDF', text: 'Texto', archive: 'Archivo comprimido', doc: 'Documento', file: 'Archivo' };
@@ -43,9 +44,9 @@ function itemHtml(r) {
       actions = `<button class="btn btn--ghost btn--sm" data-a="cancel">${icon('close')}Cancelar</button>`;
       break;
     case 'done':
-      status = `<span>${KIND_LABEL[kind]}${ext ? ` · .${esc(ext)}` : ''} · ${formatBytes(r.size)}</span><span>${timeAgo(r.finishedAt || r.createdAt)}</span>`;
+      status = `<span>${KIND_LABEL[kind]}${ext ? ` · .${esc(ext)}` : ''} · ${formatBytes(r.size)}${native ? ' · en Descargas' : ''}</span><span>${timeAgo(r.finishedAt || r.createdAt)}</span>`;
       actions = `<button class="btn btn--primary btn--sm" data-a="open">${icon('open')}Abrir</button>
-        <button class="btn btn--soft btn--sm" data-a="save">${icon('save')}Guardar</button>
+        ${native ? '' : `<button class="btn btn--soft btn--sm" data-a="save">${icon('save')}Guardar</button>`}
         <button class="btn btn--soft btn--sm" data-a="share">${icon('share')}Compartir</button>`;
       break;
     case 'external':
@@ -71,6 +72,7 @@ function itemHtml(r) {
 
 // Visor interno para tipos que el navegador sabe mostrar.
 async function viewFile(rec) {
+  if (native) { send({ type: 'dlOpen', nativeId: rec.nativeId }); return; }
   const blob = await Downloads.file(rec.id);
   if (!blob) { toast('El archivo ya no está disponible', { iconName: 'alert' }); return; }
   const kind = kindOf(rec.mime, rec.name);
@@ -132,7 +134,7 @@ export function openDownloads() {
     if (!rows.length) {
       list.innerHTML = `<div class="empty"><div class="empty__icon">${icon('download')}</div>
         <div class="empty__title">Sin descargas</div>
-        <p>Pega un enlace arriba o usa «Descargar este enlace» desde el menú. Los archivos se guardan dentro de Moka hasta que los guardes en el dispositivo.</p></div>`;
+        <p>${native ? 'Pega un enlace arriba o descarga desde cualquier página. Los archivos se guardan en la carpeta Descargas del teléfono.' : 'Pega un enlace arriba o usa «Descargar este enlace» desde el menú. Los archivos se guardan dentro de Moka hasta que los guardes en el dispositivo.'}</p></div>`;
     } else list.innerHTML = rows.map(itemHtml).join('');
     renderStorage();
   };
@@ -212,6 +214,10 @@ export function openDownloads() {
 }
 
 // Aviso global cuando termina una descarga.
+bus.on('download-started', (rec) => {
+  toast(`Descargando ${rec.name}`, { iconName: 'download', action: 'Ver', onAction: () => openDownloads() });
+});
+
 bus.on('download-done', (rec) => {
   toast(`${rec.name} · listo`, { iconName: 'check', action: 'Abrir', onAction: () => viewFile(rec) });
 });

@@ -5,7 +5,7 @@
  * - Favicons de terceros: stale-while-revalidate en una caché limitada.
  * No intercepta ni modifica páginas de terceros: no puede (ni debe) hacerlo.
  */
-const VERSION = 'moka-v1.1.0';
+const VERSION = 'moka-v1.2.0';
 const SHELL = `${VERSION}-shell`;
 const RUNTIME = `${VERSION}-runtime`;
 const FAVICONS = 'moka-favicons';
@@ -21,6 +21,7 @@ const SHELL_FILES = [
   './share/index.html',
   './share/share.js',
   './js/db.js',
+  './js/native.js',
   './js/store.js',
   './js/url.js',
   './js/ui.js',

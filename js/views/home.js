@@ -7,6 +7,7 @@ import { Tabs } from '../tabs.js';
 import { formDialog } from '../layers.js';
 import { openSearch } from './omnibox.js';
 import { hostOf, resolveInput } from '../url.js';
+import { native } from '../native.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -52,7 +53,7 @@ export async function renderHome(stage, tab) {
         <h4>Moka no guardará</h4>
         <ul><li>El historial de navegación de esta pestaña.</li><li>Las búsquedas ni las sugerencias en línea (se desactivan).</li><li>La pestaña al cerrar la app.</li></ul>
         <h4>Ten en cuenta</h4>
-        <ul><li>Las páginas se abren en el navegador del sistema: usa también su modo incógnito si necesitas que no guarde cookies.</li><li>Tu proveedor de Internet y los sitios visitados pueden ver tu actividad.</li><li>Los favoritos y descargas que crees sí se pueden guardar.</li></ul>
+        <ul><li>${native ? 'Las páginas privadas no usan la caché, pero las cookies se comparten con las pestañas normales mientras la app está abierta.' : 'Las páginas se abren en el navegador del sistema: usa también su modo incógnito si necesitas que no guarde cookies.'}</li><li>Tu proveedor de Internet y los sitios visitados pueden ver tu actividad.</li><li>Los favoritos y descargas que crees sí se pueden guardar.</li></ul>
       </div>`;
   } else {
     const shortcuts = settings.shortcuts || [];

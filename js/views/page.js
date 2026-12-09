@@ -13,6 +13,7 @@ import { settings, bus } from '../store.js';
 import { Tabs } from '../tabs.js';
 import { Bookmarks } from '../data.js';
 import { chromeIntent, hostOf, hostTint, isSecure, searchQueryOf } from '../url.js';
+import { native, send } from '../native.js';
 
 // ---------- Servidor de apoyo opcional (inspector) ----------
 const inspected = new Map();
@@ -34,6 +35,7 @@ export async function inspect(url) {
 
 // ---------- Abrir fuera de la app ----------
 export function openExternal(url, { forceChrome = false } = {}) {
+  if (native) { send({ type: 'external', url }); return; }
   const android = /Android/i.test(navigator.userAgent);
   const useChrome = (forceChrome || settings.externalTarget === 'chrome') && android;
   const a = document.createElement('a');
@@ -48,8 +50,18 @@ export function openExternal(url, { forceChrome = false } = {}) {
 // ---------- Render ----------
 export function renderPage(stage, tab, { reason } = {}) {
   const url = Tabs.url(tab);
+  if (native) return renderNative(stage, tab, url, reason);
   const mode = Tabs.modeFor(url);
   return mode === 'embedded' ? renderFrame(stage, tab, url) : renderCard(stage, tab, url, reason);
+}
+
+// App nativa: la página la dibuja un WebView propio de Moka bajo esta capa transparente.
+function renderNative(stage, tab, url, reason) {
+  const screen = el(`<div class="screen page page--native" data-screen="page"></div>`);
+  stage.appendChild(screen);
+  if (reason === 'reload') send({ type: 'reload', tabId: tab.id });
+  else send({ type: reason === 'navigate' ? 'navigate' : 'show', tabId: tab.id, url, private: !!tab.private, desktop: !!tab.desktop });
+  return screen;
 }
 
 function renderCard(stage, tab, url, reason) {

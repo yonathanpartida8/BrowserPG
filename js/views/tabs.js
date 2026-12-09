@@ -3,6 +3,7 @@ import { openPanel, confirmDialog } from '../layers.js';
 import { icon } from '../icons.js';
 import { esc, faviconHtml, haptic, toast } from '../ui.js';
 import { bus } from '../store.js';
+import { send } from '../native.js';
 import { Tabs } from '../tabs.js';
 import { hostOf, hostTint, searchQueryOf } from '../url.js';
 
@@ -10,7 +11,9 @@ function cardHtml(tab, i) {
   const url = Tabs.url(tab);
   const title = url ? Tabs.title(tab) : (tab.private ? 'Pestaña privada' : 'Nueva pestaña');
   const q = searchQueryOf(url);
-  const preview = url
+  const preview = url && tab.thumb
+    ? `<div class="tabcard__preview tabcard__preview--shot"><img src="${tab.thumb}" alt=""></div>`
+    : url
     ? `<div class="tabcard__preview" style="background:${hostTint(url)}"><span class="big">${esc((q ? '?' : hostOf(url)[0] || '·').toUpperCase())}</span><span class="host">${esc(q ? `«${q}»` : hostOf(url))}</span></div>`
     : `<div class="tabcard__preview tabcard__preview--home"><span class="big">Moka</span></div>`;
   return `<div class="tabcard ${tab.id === Tabs.activeId ? 'is-active' : ''} ${tab.private ? 'is-private' : ''}" data-id="${tab.id}" role="button" tabindex="0" style="animation-delay:${Math.min(i, 10) * 40}ms">
@@ -141,8 +144,14 @@ export function openTabs({ isPrivate = Tabs.active.private } = {}) {
   grid.addEventListener('pointercancel', end);
 
   const off = bus.on('tabs', () => { if (!layer.closed) { layer.node.querySelector('[data-count-0]').textContent = Tabs.ofKind(false).length; } });
+  // Miniatura real de la pestaña activa (app nativa).
+  const offThumb = bus.on('thumb', (t) => {
+    const prev = grid.querySelector(`[data-id="${t.id}"] .tabcard__preview`);
+    if (prev && t.thumb) { prev.className = 'tabcard__preview tabcard__preview--shot'; prev.innerHTML = `<img src="${t.thumb}" alt="">`; }
+  });
+  if (Tabs.url()) send({ type: 'thumb', tabId: Tabs.activeId });
   const prevClose = layer.onClose;
-  layer.onClose = () => { off(); prevClose && prevClose(); };
+  layer.onClose = () => { off(); offThumb(); prevClose && prevClose(); };
 
   render();
   return layer;

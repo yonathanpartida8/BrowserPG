@@ -22,6 +22,8 @@ function makeTab({ url = '', title = '', isPrivate = false } = {}) {
 export const Tabs = {
   list: [],
   activeId: null,
+  // Motor de páginas opcional (app nativa): { back, forward, canBack, canForward, close }.
+  engine: null,
 
   async init() {
     const saved = await db.getAll('tabs');
@@ -54,7 +56,7 @@ export const Tabs = {
     const i = this.list.findIndex((t) => t.id === this.activeId);
     this.list.splice(i + 1, 0, tab);
     if (activate) this.activeId = tab.id;
-    if (url && !isPrivate) History.add({ url, title: this.title(tab) });
+    if (url && !isPrivate && !this.engine) History.add({ url, title: this.title(tab) });
     this.changed(activate ? 'activate' : null);
     return tab;
   },
@@ -63,6 +65,7 @@ export const Tabs = {
     const i = this.list.findIndex((t) => t.id === id);
     if (i < 0) return null;
     const [tab] = this.list.splice(i, 1);
+    this.engine?.close(tab);
     if (!this.list.length) this.list.push(makeTab());
     let reason = null;
     if (this.activeId === id) {
@@ -83,6 +86,7 @@ export const Tabs = {
   },
 
   closeAll(isPrivate) {
+    this.list.filter((t) => !!t.private === !!isPrivate).forEach((t) => this.engine?.close(t));
     this.list = this.list.filter((t) => !!t.private !== !!isPrivate);
     if (!this.list.length) this.list.push(makeTab());
     if (!this.list.some((t) => t.id === this.activeId)) this.activeId = this.list[this.list.length - 1].id;
@@ -110,23 +114,42 @@ export const Tabs = {
     tab.stack = tab.stack.slice(0, tab.index + 1);
     // Si la pestaña estaba en la página de inicio, se reemplaza esa entrada.
     const entry = { url, title: title || (url ? titleFromUrl(url) : 'Nueva pestaña') };
-    if (tab.stack.length === 1 && !tab.stack[0].url && url) tab.stack[0] = entry;
+    // Con motor nativo, el historial de la página lo lleva el propio motor.
+    const replace = (tab.stack.length === 1 && !tab.stack[0].url && url) || (this.engine && url && this.url(tab));
+    if (replace) tab.stack[tab.index] = entry;
     else tab.stack.push(entry);
     if (tab.stack.length > 50) tab.stack.shift();
     tab.index = tab.stack.length - 1;
     tab.updatedAt = Date.now();
     tab.openedAt = null;
-    if (url && !tab.private) History.add({ url, title: entry.title });
+    if (url && !tab.private && !this.engine) History.add({ url, title: entry.title });
     this.changed('navigate');
     return tab;
   },
 
-  canBack(tab = this.active) { return tab.index > 0; },
-  canForward(tab = this.active) { return tab.index < tab.stack.length - 1; },
+  canBack(tab = this.active) { return tab.index > 0 || !!this.engine?.canBack(tab); },
+  canForward(tab = this.active) { return tab.index < tab.stack.length - 1 || !!this.engine?.canForward(tab); },
+
+  // La app nativa informa de la URL real tras seguir enlaces o redirecciones.
+  updateUrl(tab, url, title) {
+    const e = this.entry(tab);
+    if (!e.url || !url) return;
+    if (e.url !== url) {
+      e.url = url;
+      e.title = title || titleFromUrl(url);
+      tab.updatedAt = Date.now();
+      if (!tab.private) History.add({ url, title: e.title });
+    } else if (title && e.title !== title) {
+      e.title = title;
+      if (!tab.private) History.updateTitle(url, title);
+    } else return;
+    this.changed(tab === this.active ? 'title' : null);
+  },
 
   back() {
     const tab = this.active;
-    if (!this.canBack(tab)) return false;
+    if (this.engine?.back(tab)) return true;
+    if (tab.index <= 0) return false;
     tab.index--; tab.updatedAt = Date.now(); tab.openedAt = null;
     this.changed('back');
     return true;
@@ -134,7 +157,8 @@ export const Tabs = {
 
   forward() {
     const tab = this.active;
-    if (!this.canForward(tab)) return false;
+    if (this.engine?.forward(tab)) return true;
+    if (tab.index >= tab.stack.length - 1) return false;
     tab.index++; tab.updatedAt = Date.now(); tab.openedAt = null;
     this.changed('forward');
     return true;

@@ -7,6 +7,7 @@ import { Tabs } from '../tabs.js';
 import { Bookmarks } from '../data.js';
 import { hostOf } from '../url.js';
 import { openExternal } from './page.js';
+import { native, send } from '../native.js';
 
 export function openMenu({ applyTheme, setImmersive }) {
   const tab = Tabs.active;
@@ -40,8 +41,9 @@ export function openMenu({ applyTheme, setImmersive }) {
       ${item('downloads', 'download', 'Descargas')}
       <div class="menu-sep"></div>
       ${url ? item('copy', 'link', 'Copiar enlace') : ''}
-      ${url ? item('mode', embedded ? 'external' : 'frame', embedded ? 'Usar pestaña del sistema' : 'Probar vista integrada') : ''}
-      ${url && android ? item('chrome', 'chrome', 'Abrir en Chrome') : ''}
+      ${url && !native ? item('mode', embedded ? 'external' : 'frame', embedded ? 'Usar pestaña del sistema' : 'Probar vista integrada') : ''}
+      ${url && native ? item('desktop', 'frame', tab.desktop ? 'Versión móvil' : 'Versión de escritorio') : ''}
+      ${url && (android || native) ? item('chrome', 'chrome', native ? 'Abrir con otra app' : 'Abrir en Chrome') : ''}
       ${url ? item('download', 'download', 'Descargar este enlace') : ''}
       ${item('immersive', 'fullscreen', 'Pantalla completa')}
       ${item('theme', dark ? 'sun' : 'moon', dark ? 'Tema claro' : 'Tema oscuro')}
@@ -76,6 +78,12 @@ export function openMenu({ applyTheme, setImmersive }) {
       }
       case 'mode': layer.close(); Tabs.rememberMode(url, embedded ? 'external' : 'embedded'); break;
       case 'chrome': layer.close(); openExternal(url, { forceChrome: true }); break;
+      case 'desktop':
+        layer.close();
+        tab.desktop = !tab.desktop;
+        send({ type: 'desktop', tabId: tab.id, on: tab.desktop });
+        toast(tab.desktop ? 'Versión de escritorio' : 'Versión móvil', { iconName: 'frame' });
+        break;
       case 'download': go(() => import('./downloads.js').then((m) => m.startDownload(url))); break;
       case 'immersive': layer.close(); setImmersive(true); break;
       case 'install': go(() => import('./home.js').then((m) => m.promptInstall())); break;

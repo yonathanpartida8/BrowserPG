@@ -28,6 +28,7 @@ export function ensureGuard() {
 }
 
 export function layerCount() { return stack.length; }
+export function topLayer() { return stack[stack.length - 1] || null; }
 
 export function openLayer({ className = '', html = '', onClose } = {}) {
   const node = el(`<div class="layer ${className}">${html}</div>`);
@@ -36,6 +37,7 @@ export function openLayer({ className = '', html = '', onClose } = {}) {
   $('#layers').appendChild(node);
   history.pushState({ moka: 'layer', depth: stack.length }, '');
   layer.close = () => closeLayer(layer, false);
+  bus.emit('layers');
   return layer;
 }
 
@@ -49,7 +51,7 @@ export function closeLayer(layer, fromPop) {
   const done = () => layer.node.remove();
   const anim = layer.node.querySelector('.panel, .sheet, .dialog') || layer.node;
   let finished = false;
-  const finish = () => { if (!finished) { finished = true; done(); } };
+  const finish = () => { if (!finished) { finished = true; done(); bus.emit('layers'); } };
   anim.addEventListener('animationend', finish, { once: true });
   setTimeout(finish, 450);
   layer.onClose && layer.onClose();

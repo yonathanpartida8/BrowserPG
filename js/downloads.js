@@ -6,6 +6,7 @@
 import { db } from './db.js';
 import { bus } from './store.js';
 import { hostOf } from './url.js';
+import { native, send, onNative } from './native.js';
 
 const active = new Map();     // id -> AbortController
 const memory = new Map();     // descargas privadas (no se guardan)
@@ -71,8 +72,13 @@ function progress(rec) {
 
 export const Downloads = {
   async init() {
-    // Descargas interrumpidas por cierre de la app: se marcan para reintentar.
     const rows = await db.getAll('downloads');
+    if (native) {
+      // El gestor de descargas de Android sigue aunque la app se cierre.
+      for (const r of rows) if (r.nativeId && (r.status === 'downloading' || r.status === 'queued')) send({ type: 'dlWatch', id: r.id, nativeId: r.nativeId });
+      return;
+    }
+    // Descargas interrumpidas por cierre de la app: se marcan para reintentar.
     for (const r of rows) if (r.status === 'downloading' || r.status === 'queued') {
       r.status = 'error'; r.error = 'Interrumpida al cerrar la app.'; await db.put('downloads', r);
     }
@@ -106,6 +112,12 @@ export const Downloads = {
     };
     Object.assign(rec, { status: 'downloading', received: 0, error: '', createdAt: reuseId ? Date.now() : rec.createdAt });
     await save(rec);
+
+    if (native) {
+      // App nativa: descarga real con el gestor de Android (sin límites de CORS).
+      send({ type: 'download', id: rec.id, url: rec.url, name: name || '' });
+      return rec;
+    }
 
     const ctrl = new AbortController();
     active.set(rec.id, ctrl);
@@ -177,7 +189,10 @@ export const Downloads = {
     }
   },
 
-  cancel(id) { active.get(id)?.abort(); },
+  async cancel(id) {
+    if (native) { const r = await this.get(id); if (r?.nativeId) send({ type: 'dlRemove', nativeId: r.nativeId }); return; }
+    active.get(id)?.abort();
+  },
   retry(id) { return this.start('', { reuseId: id }).catch(() => {}); },
 
   // Delegar en el gestor de descargas del sistema (sin progreso en la app).
@@ -193,7 +208,9 @@ export const Downloads = {
   },
 
   async remove(id) {
-    this.cancel(id);
+    const r = await this.get(id);
+    if (native) { if (r?.nativeId && r.status === 'downloading') send({ type: 'dlRemove', nativeId: r.nativeId }); }
+    else this.cancel(id);
     memory.delete(id); memoryFiles.delete(id);
     await db.del('downloads', id);
     await db.del('files', id);
@@ -207,6 +224,7 @@ export const Downloads = {
   // Guardar en la carpeta de descargas del dispositivo.
   async saveToDevice(id) {
     const rec = await this.get(id);
+    if (native) { send({ type: 'dlOpen', nativeId: rec?.nativeId }); return 'native'; }
     const blob = await this.file(id);
     if (!rec || !blob) throw new Error('El archivo ya no está disponible.');
     if (window.showSaveFilePicker) {
@@ -226,6 +244,7 @@ export const Downloads = {
 
   async share(id) {
     const rec = await this.get(id);
+    if (native) { send({ type: 'dlShare', nativeId: rec?.nativeId }); return true; }
     const blob = await this.file(id);
     if (!rec || !blob) throw new Error('El archivo ya no está disponible.');
     const file = new File([blob], rec.name, { type: rec.mime || blob.type });
@@ -244,3 +263,27 @@ export const Downloads = {
     return { usage, quota, persisted };
   }
 };
+
+// Eventos del gestor de descargas nativo.
+onNative('dl', async (m) => {
+  let rec = await Downloads.get(m.id);
+  if (!rec) {
+    if (!m.created) return;
+    rec = { id: m.id, url: m.url, name: m.name, mime: m.mime || '', size: null, received: 0, status: 'downloading', error: '', createdAt: Date.now(), private: false };
+    bus.emit('download-started', rec);
+  }
+  const wasDone = rec.status === 'done';
+  Object.assign(rec, {
+    nativeId: m.nativeId ?? rec.nativeId,
+    name: m.name || rec.name,
+    mime: m.mime || rec.mime,
+    size: m.size > 0 ? m.size : rec.size,
+    received: m.received ?? rec.received,
+    status: m.status || rec.status,
+    error: m.error || ''
+  });
+  if (rec.status === 'done' && !rec.finishedAt) rec.finishedAt = Date.now();
+  if (rec.status === 'done' || rec.status === 'error' || rec.status === 'canceled' || m.created) await save(rec);
+  else { if (rec.private) memory.set(rec.id, rec); progress(rec); }
+  if (rec.status === 'done' && !wasDone) bus.emit('download-done', rec);
+});

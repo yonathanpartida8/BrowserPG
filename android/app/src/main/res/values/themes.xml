@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Moka" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/moka_bg</item>
+        <item name="android:statusBarColor">@color/moka_bg</item>
+        <item name="android:navigationBarColor">@color/moka_bg</item>
+        <item name="android:colorAccent">#B99A78</item>
+    </style>
+</resources>

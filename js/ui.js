@@ -2,6 +2,7 @@
 import { icon } from './icons.js';
 import { settings } from './store.js';
 import { faviconUrl, hostOf } from './url.js';
+import { native, send } from './native.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -97,6 +98,7 @@ export async function copyText(text) {
 }
 
 export async function shareLink(url, title) {
+  if (native) { send({ type: 'share', text: url, title: title || '' }); return; }
   if (navigator.share) {
     try { await navigator.share({ url, title }); } catch { /* cancelado */ }
   } else copyText(url);
