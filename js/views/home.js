@@ -1,5 +1,5 @@
 // Página de inicio (nueva pestaña), personalizable.
-import { icon, brandMark } from '../icons.js';
+import { icon } from '../icons.js';
 import { esc, el, faviconHtml, haptic, timeAgo, toast } from '../ui.js';
 import { settings, setSetting, pwa } from '../store.js';
 import { History, Bookmarks } from '../data.js';
@@ -42,7 +42,6 @@ export async function renderHome(stage, tab) {
   if (isPrivate) {
     screen.innerHTML = `
       <div class="home__bg" data-wall="${wall}"></div>
-      <div class="home__top"><div class="brand">${brandMark}<span>Moka</span></div></div>
       <div class="home__hero">
         <div class="empty__icon" style="margin:0 auto 18px;background:rgba(197,164,109,.14);color:var(--champagne)">${icon('mask')}</div>
         <div class="home__clock" style="font-size:44px">Pestaña privada</div>
@@ -59,10 +58,6 @@ export async function renderHome(stage, tab) {
     const shortcuts = settings.shortcuts || [];
     screen.innerHTML = `
       <div class="home__bg" data-wall="${wall}"></div>
-      <div class="home__top">
-        <div class="brand">${brandMark}<span>Moka</span></div>
-        <button class="icon-btn" data-customize aria-label="Personalizar inicio">${icon('palette')}</button>
-      </div>
       <div class="home__hero">
         ${settings.showClock ? `<div class="home__clock" data-clock>${clock()}</div>` : ''}
         <div class="home__greet">${esc(greeting())}</div>
@@ -88,7 +83,8 @@ export async function renderHome(stage, tab) {
       <section class="section" data-bookmarks hidden>
         <div class="section__head"><h2 class="section__title">Favoritos</h2><button class="link-btn" data-goto="bookmarks">Ver todo</button></div>
         <div class="card list" data-list></div>
-      </section>`;
+      </section>
+      <div class="home__customize"><button class="chip" data-customize>${icon('palette')}Personalizar inicio</button></div>`;
   }
   stage.appendChild(screen);
 
@@ -110,6 +106,18 @@ export async function renderHome(stage, tab) {
         sec.querySelector('[data-list]').innerHTML = marks.map((r, i) => rowHtml(r, i, hostOf(r.url))).join('');
       }
     }
+  }
+
+  // Al desplazar, el buscador grande sube a la barra superior.
+  const pill = screen.querySelector('.searchpill');
+  const app = document.getElementById('app');
+  app.classList.remove('show-omni');
+  if (pill && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver(([entry]) => {
+      if (!screen.isConnected || screen.classList.contains('is-leaving')) { io.disconnect(); return; }
+      if (Tabs.active === tab && !Tabs.url(tab)) app.classList.toggle('show-omni', !entry.isIntersecting);
+    }, { root: screen, rootMargin: `-${document.getElementById('dock').offsetHeight}px 0px 0px 0px`, threshold: 0 });
+    io.observe(pill);
   }
 
   // Reloj vivo.

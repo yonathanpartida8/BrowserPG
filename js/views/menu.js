@@ -1,47 +1,52 @@
-// Menú principal (hoja inferior).
-import { openSheet } from '../layers.js';
+// Menú principal: se despliega desde la barra superior.
+import { openPopover } from '../layers.js';
 import { icon } from '../icons.js';
 import { esc, faviconHtml, haptic, toast, copyText, shareLink } from '../ui.js';
-import { settings, setSetting, pwa } from '../store.js';
+import { setSetting, pwa } from '../store.js';
 import { Tabs } from '../tabs.js';
 import { Bookmarks } from '../data.js';
 import { hostOf } from '../url.js';
 import { openExternal } from './page.js';
 
-export function openMenu({ applyTheme }) {
+export function openMenu({ applyTheme, setImmersive }) {
   const tab = Tabs.active;
   const url = Tabs.url(tab);
   const marked = url && Bookmarks.has(url);
   const embedded = url && Tabs.modeFor(url) === 'embedded';
   const dark = document.documentElement.dataset.theme === 'dark';
-  const actions = [
-    ['new', 'plus', 'Nueva'],
-    ['private', 'mask', 'Privada'],
-    ['bookmarks', 'star', 'Favoritos'],
-    ['history', 'history', 'Historial'],
-    ['downloads', 'download', 'Descargas'],
-    ['share', 'share', 'Compartir'],
-    ['theme', dark ? 'sun' : 'moon', dark ? 'Claro' : 'Oscuro'],
-    ['settings', 'settings', 'Ajustes']
-  ];
+  const android = /Android/i.test(navigator.userAgent);
+  let n = 0;
+  const item = (act, ic, label, end = '') =>
+    `<button class="menu-item" data-act="${act}" style="animation-delay:${40 + n++ * 18}ms">${icon(ic)}${label}${end ? `<span class="end">${esc(end)}</span>` : ''}</button>`;
 
-  const layer = openSheet({
-    body: `${url ? `<div class="menu-head">
+  const layer = openPopover({
+    body: `
+      <div class="menu-icons">
+        <button class="icon-btn" data-act="back" aria-label="Atrás" ${Tabs.canBack() ? '' : 'disabled'}>${icon('back')}</button>
+        <button class="icon-btn" data-act="forward" aria-label="Adelante" ${Tabs.canForward() ? '' : 'disabled'}>${icon('forward')}</button>
+        <button class="icon-btn ${marked ? 'is-on' : ''}" data-act="star" aria-label="Favorito" ${url ? '' : 'disabled'}>${icon('star', marked ? 'filled' : '')}</button>
+        <button class="icon-btn" data-act="share" aria-label="Compartir">${icon('share')}</button>
+        <button class="icon-btn" data-act="reload" aria-label="Recargar" ${url ? '' : 'disabled'}>${icon('reload')}</button>
+      </div>
+      ${url ? `<div class="menu-head">
         <span class="row__icon">${faviconHtml(url)}</span>
         <span class="row__main"><div class="row__title">${esc(Tabs.title(tab))}</div><div class="row__sub">${esc(hostOf(url))}</div></span>
-        <button class="icon-btn ${marked ? '' : ''}" data-act="star" aria-label="Favorito" style="color:${marked ? 'var(--gold)' : ''}">${icon('star', marked ? 'filled' : '')}</button>
       </div>` : ''}
-      <div class="menu-grid">
-        ${actions.map(([k, ic, label], i) => `<button class="action" data-act="${k}" style="animation-delay:${i * 25}ms">${icon(ic)}${label}</button>`).join('')}
-      </div>
-      <div class="menu-list">
-        ${url ? `<button class="menu-item" data-act="copy">${icon('link')}Copiar enlace</button>
-        <button class="menu-item" data-act="mode">${icon(embedded ? 'external' : 'frame')}${embedded ? 'Usar pestaña del sistema' : 'Probar vista integrada'}<span class="end">${esc(hostOf(url))}</span></button>
-        ${/Android/i.test(navigator.userAgent) ? `<button class="menu-item" data-act="chrome">${icon('chrome')}Abrir en Chrome</button>` : ''}
-        <button class="menu-item" data-act="download">${icon('download')}Descargar este enlace</button>` : ''}
-        ${document.fullscreenEnabled ? `<button class="menu-item" data-act="fullscreen">${icon('fullscreen')}${document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa'}</button>` : ''}
-        ${!pwa.standalone ? `<button class="menu-item" data-act="install">${icon('install')}Instalar Moka</button>` : ''}
-      </div>`
+      ${item('new', 'plus', 'Nueva pestaña')}
+      ${item('private', 'mask', 'Nueva pestaña privada')}
+      <div class="menu-sep"></div>
+      ${item('bookmarks', 'star', 'Favoritos')}
+      ${item('history', 'history', 'Historial')}
+      ${item('downloads', 'download', 'Descargas')}
+      <div class="menu-sep"></div>
+      ${url ? item('copy', 'link', 'Copiar enlace') : ''}
+      ${url ? item('mode', embedded ? 'external' : 'frame', embedded ? 'Usar pestaña del sistema' : 'Probar vista integrada') : ''}
+      ${url && android ? item('chrome', 'chrome', 'Abrir en Chrome') : ''}
+      ${url ? item('download', 'download', 'Descargar este enlace') : ''}
+      ${item('immersive', 'fullscreen', 'Pantalla completa')}
+      ${item('theme', dark ? 'sun' : 'moon', dark ? 'Tema claro' : 'Tema oscuro')}
+      ${!pwa.standalone ? item('install', 'install', 'Instalar Moka') : ''}
+      ${item('settings', 'settings', 'Ajustes')}`
   });
 
   layer.node.addEventListener('click', async (e) => {
@@ -51,6 +56,9 @@ export function openMenu({ applyTheme }) {
     const act = b.dataset.act;
     const go = (fn) => { layer.close(); setTimeout(fn, 60); };
     switch (act) {
+      case 'back': layer.close(); Tabs.back(); break;
+      case 'forward': layer.close(); Tabs.forward(); break;
+      case 'reload': layer.close(); document.getElementById('omniAction').click(); break;
       case 'new': go(() => Tabs.create()); break;
       case 'private': go(() => Tabs.create({ isPrivate: true })); break;
       case 'bookmarks': go(() => import('./bookmarks.js').then((m) => m.openBookmarks())); break;
@@ -69,15 +77,9 @@ export function openMenu({ applyTheme }) {
       case 'mode': layer.close(); Tabs.rememberMode(url, embedded ? 'external' : 'embedded'); break;
       case 'chrome': layer.close(); openExternal(url, { forceChrome: true }); break;
       case 'download': go(() => import('./downloads.js').then((m) => m.startDownload(url))); break;
-      case 'fullscreen':
-        layer.close();
-        if (document.fullscreenElement) document.exitFullscreen();
-        else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => toast('Pantalla completa no disponible', { iconName: 'alert' }));
-        break;
+      case 'immersive': layer.close(); setImmersive(true); break;
       case 'install': go(() => import('./home.js').then((m) => m.promptInstall())); break;
     }
   });
   return layer;
 }
-
-export { settings };

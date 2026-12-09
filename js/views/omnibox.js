@@ -34,18 +34,18 @@ export function openSearch({ text = '', newTab = false, isPrivate = Tabs.active.
   const initial = text || (newTab ? '' : (searchQueryOf(current) || current || ''));
   const layer = openLayer({
     className: 'search-layer',
-    html: `<div class="search-layer__list"><div class="search-layer__inner" role="listbox"></div></div>
-      <div class="search-layer__bar">
+    html: `<div class="search-layer__bar">
         <form class="field" autocomplete="off">
           ${icon(isPrivate ? 'mask' : 'search')}
           <input type="search" enterkeyhint="go" inputmode="search" autocapitalize="off" autocorrect="off" spellcheck="false"
             placeholder="${isPrivate ? 'Búsqueda privada' : 'Buscar o escribir dirección'}" aria-label="Buscar o escribir dirección">
-          <button type="button" class="icon-btn" data-close aria-label="Cerrar" style="width:38px;height:38px">${icon('close')}</button>
+          <button type="button" class="icon-btn" data-close aria-label="Cerrar" style="width:40px;height:40px">${icon('close')}</button>
         </form>
         <div class="search-layer__chips">
           ${QUICK_BANGS.map((b) => `<button class="chip" data-bang="${b.key}">${esc(b.key)} · ${esc(b.name)}</button>`).join('')}
         </div>
-      </div>`
+      </div>
+      <div class="search-layer__list"><div class="search-layer__inner" role="listbox"></div></div>`
   });
   const input = layer.node.querySelector('input');
   const list = layer.node.querySelector('.search-layer__inner');

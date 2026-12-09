@@ -1,5 +1,5 @@
 // Moka — arranque y orquestación.
-import { icon } from './icons.js';
+import { icon, brandMark } from './icons.js';
 import { $, esc, haptic, toast, transition } from './ui.js';
 import { bus, loadSettings, settings, pwa } from './store.js';
 import { Tabs } from './tabs.js';
@@ -72,22 +72,20 @@ async function renderStage(reason) {
 const omniText = $('#omniText');
 const omniLead = $('#omniLead');
 const omniAction = $('#omniAction');
-const btnBack = $('#btnBack');
-const btnForward = $('#btnForward');
 const tabsBtn = $('#btnTabs');
 let lastCount = 0;
 
-btnBack.innerHTML = icon('back');
-btnForward.innerHTML = icon('forward');
 $('#btnHome').innerHTML = icon('home');
 $('#btnMenu').innerHTML = icon('menu');
+$('#dockBrand').innerHTML = `${brandMark}<span>Moka</span>`;
+$('#immersiveExit').innerHTML = icon('chevronDown');
 
 function updateDock() {
   const tab = Tabs.active;
   const url = Tabs.url(tab);
   app.classList.toggle('is-private', !!tab.private);
-  btnBack.disabled = !Tabs.canBack();
-  btnForward.disabled = !Tabs.canForward();
+  app.classList.toggle('is-home', !url);
+  if (url) app.classList.remove('show-omni');
   const count = Tabs.ofKind(tab.private).length;
   tabsBtn.querySelector('.tabs-count').textContent = count > 99 ? ':)' : count;
   if (count !== lastCount && lastCount) { tabsBtn.classList.remove('bump'); void tabsBtn.offsetWidth; tabsBtn.classList.add('bump'); }
@@ -99,14 +97,14 @@ function updateDock() {
     omniText.classList.add('has-url');
     omniText.innerHTML = q ? `<span class="host">${esc(q)}</span>` : `<span class="host">${esc(host)}</span><span class="rest">${esc(rest)}</span>`;
     omniLead.innerHTML = q ? icon('search') : tab.private ? icon('mask') : isSecure(url) ? `<img src="${esc(faviconUrl(url, 32))}" alt="" data-letter="${esc(host[0] || '·')}" referrerpolicy="no-referrer">` : icon('unlock');
-    omniAction.hidden = false;
+    omniAction.style.visibility = '';
     omniAction.innerHTML = icon('reload');
     omniAction.setAttribute('aria-label', 'Recargar');
   } else {
     omniText.classList.remove('has-url');
     omniText.textContent = tab.private ? 'Búsqueda privada' : 'Buscar o escribir dirección';
     omniLead.innerHTML = icon(tab.private ? 'mask' : 'search');
-    omniAction.hidden = true;
+    omniAction.style.visibility = 'hidden';
   }
   applyTheme();
 }
@@ -156,11 +154,22 @@ omniAction.addEventListener('click', () => {
   if (Tabs.modeFor(url) === 'embedded') renderStage('reload');
   else { openExternal(url); setLoading({ pulse: true }); }
 });
-btnBack.addEventListener('click', () => { haptic(); Tabs.back(); });
-btnForward.addEventListener('click', () => { haptic(); Tabs.forward(); });
 $('#btnHome').addEventListener('click', () => { haptic(); if (Tabs.url()) Tabs.navigate(''); });
 tabsBtn.addEventListener('click', () => { haptic(); openTabs(); });
-$('#btnMenu').addEventListener('click', () => { haptic(); openMenu({ applyTheme }); });
+$('#btnMenu').addEventListener('click', () => { haptic(); openMenu({ applyTheme, setImmersive }); });
+
+// ---------- Modo inmersivo: oculta la barra y usa pantalla completa ----------
+function setImmersive(on) {
+  app.classList.toggle('is-immersive', on);
+  if (on && document.fullscreenEnabled && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  }
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (on) toast('Pantalla completa · toca arriba para ver la barra', { iconName: 'fullscreen' });
+}
+$('#immersiveExit').addEventListener('click', () => { haptic(); setImmersive(false); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) app.classList.remove('is-immersive'); });
+bus.on('immersive', setImmersive);
 
 // Mantener pulsado el botón de pestañas: nueva pestaña directa.
 let lpTimer;
@@ -169,7 +178,10 @@ tabsBtn.addEventListener('pointerdown', () => { lpTimer = setTimeout(() => { lpT
 tabsBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // Botón "atrás" del sistema sin capas abiertas: retrocede en la pestaña.
-bus.on('hardware-back', (handled) => { if (Tabs.back()) handled.value = true; });
+bus.on('hardware-back', (handled) => {
+  if (app.classList.contains('is-immersive')) { setImmersive(false); handled.value = true; return; }
+  if (Tabs.back()) handled.value = true;
+});
 
 // ---------- Teclado virtual ----------
 if (window.visualViewport) {

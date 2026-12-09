@@ -26,25 +26,28 @@
 </head>
 <body>
   <div id="app" class="app" aria-live="polite">
+    <!-- Barra superior flotante. -->
+    <header id="dock" class="dock">
+      <div class="dock__row">
+        <button class="icon-btn dock__home" id="btnHome" aria-label="Inicio"></button>
+        <div class="dock__center">
+          <div class="dock__brand" id="dockBrand" aria-hidden="true"></div>
+          <div class="omnibox" id="omnibox" role="button" tabindex="0" aria-label="Buscar o escribir una dirección">
+            <span class="omnibox__mid"><span class="omnibox__lead" id="omniLead"></span><span class="omnibox__text" id="omniText">Buscar o escribir dirección</span></span>
+            <button class="icon-btn omnibox__action" id="omniAction" aria-label="Recargar"></button>
+          </div>
+        </div>
+        <button class="icon-btn tabs-btn" id="btnTabs" aria-label="Pestañas"><span class="tabs-count" id="tabsCount">1</span></button>
+        <button class="icon-btn" id="btnMenu" aria-label="Menú"></button>
+      </div>
+      <div class="progress" id="progress" aria-hidden="true"><span></span></div>
+    </header>
+
     <!-- Escenario principal: muestra la pestaña activa (inicio o página). -->
     <main id="stage" class="stage"></main>
 
-    <!-- Barra inferior: dirección + navegación, pensada para el pulgar. -->
-    <footer id="dock" class="dock">
-      <div class="progress" id="progress" aria-hidden="true"><span></span></div>
-      <div class="omnibox" id="omnibox" role="button" tabindex="0" aria-label="Buscar o escribir una dirección">
-        <span class="omnibox__lead" id="omniLead"></span>
-        <span class="omnibox__text" id="omniText">Buscar o escribir dirección</span>
-        <button class="icon-btn omnibox__action" id="omniAction" aria-label="Recargar"></button>
-      </div>
-      <nav class="toolbar" aria-label="Navegación">
-        <button class="icon-btn" id="btnBack" aria-label="Atrás"></button>
-        <button class="icon-btn" id="btnForward" aria-label="Adelante"></button>
-        <button class="icon-btn" id="btnHome" aria-label="Inicio"></button>
-        <button class="icon-btn tabs-btn" id="btnTabs" aria-label="Pestañas"><span class="tabs-count" id="tabsCount">1</span></button>
-        <button class="icon-btn" id="btnMenu" aria-label="Menú"></button>
-      </nav>
-    </footer>
+    <!-- Salida del modo inmersivo. -->
+    <button class="immersive-exit" id="immersiveExit" aria-label="Mostrar barra"></button>
 
     <!-- Capas: paneles, hojas inferiores, buscador y avisos. -->
     <div id="layers"></div>

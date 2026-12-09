@@ -123,6 +123,18 @@ function dragToClose(sheet, layer) {
   window.addEventListener('pointercancel', end);
 }
 
+// ---------- Menú desplegable bajo la barra superior ----------
+export function openPopover({ body = '', className = '', onClose }) {
+  const layer = openLayer({
+    className,
+    onClose,
+    html: `<div class="scrim scrim--soft" data-close></div><section class="popover" role="menu">${body}</section>`
+  });
+  layer.node.querySelector('[data-close]').onclick = () => layer.close();
+  layer.body = layer.node.querySelector('.popover');
+  return layer;
+}
+
 // ---------- Diálogos ----------
 export function confirmDialog({ title, text = '', ok = 'Aceptar', cancel = 'Cancelar', danger = false }) {
   return new Promise((resolve) => {

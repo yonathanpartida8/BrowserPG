@@ -9,7 +9,7 @@ import { openDB } from '../db.js';
 import { ENGINES } from '../url.js';
 import { invalidateLocal } from '../search.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 const sw = (key, on) => `<label class="switch"><input type="checkbox" data-switch="${key}" ${on ? 'checked' : ''}><span></span></label>`;
 const opts = (key, list, cur) => `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(cur) === String(v) ? 'is-active' : ''}" data-opt="${key}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>`;
