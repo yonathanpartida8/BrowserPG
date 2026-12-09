@@ -1,0 +1,14 @@
+{
+  "name": "moka-browser",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Moka: navegador PWA cálido y minimalista para Android.",
+  "type": "module",
+  "scripts": {
+    "start": "node server/server.mjs",
+    "icons": "node tools/generate-icons.mjs",
+    "screenshots": "node tools/screenshots.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
